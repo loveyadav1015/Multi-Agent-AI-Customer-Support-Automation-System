@@ -1,209 +1,212 @@
 # Multi-Agent AI Customer Support Automation System
 
-An automated customer support ticket-handling system powered by AI agents, semantic search, Retrieval-Augmented Generation (RAG), a FAISS vector database, and a FastAPI backend.
+An automated customer support ticket-handling system powered by specialized AI agents, semantic search, Retrieval-Augmented Generation (RAG), a local FAISS vector database, a FastAPI backend, and a web frontend.
 
 ---
 
-## Quick Start
+## Overview
 
-### 1. Build the Vector Database (Run Once Initially)
+When a customer support ticket arrives, the system runs a multi-agent pipeline to:
 
-Load all support tickets, convert them into embeddings, and store the vectors inside the FAISS index (`vector_store/faiss_index/`):
+1. Summarize the ticket into a concise overview.
+2. Route the ticket to the appropriate support team.
+3. Estimate the expected resolution time based on priority.
+4. Retrieve the most similar historical support tickets from a FAISS vector database.
+5. Generate an actionable resolution response tailored to the issue.
 
-```bash
-python vector_store/build_vector_store.py
-```
+---
 
-### 2. Start the Backend Server
+## Tech Stack
 
-Always run the backend first:
-
-```bash
-uvicorn api.main:app --reload
-```
-
-### 3. Launch the Frontend
-
-Open `frontend/index.html` in your browser to submit tickets and view the analysis.
+- **Backend:** FastAPI, Uvicorn, Pydantic
+- **RAG & Embeddings:** LangChain, `langchain-community`, `sentence-transformers/all-MiniLM-L6-v2`, FAISS (`faiss-cpu`)
+- **Data Processing:** Pandas, scikit-learn, Tiktoken
+- **Frontend:** HTML, CSS, Vanilla JavaScript
 
 ---
 
 ## Architecture & Full Project Flow
 
 ```text
-Customer Ticket
-       ↓
-FastAPI Backend (api/main.py)
-       ↓
-Master Agent (agents/master_agent.py)
-       ├── Summarizer Agent
-       ├── Routing Agent
-       ├── Prediction Agent
-       ├── RAG Retrieval Agent
-       └── Response Agent
-               ↓
-Final AI Response
+Customer Ticket (Frontend UI / CLI)
+       |
+       v
+FastAPI Backend (api/main.py)  [or CLI: agents/master_agent.py]
+       |
+       +---> Summarizer Agent (agents/summarizer_agent.py)
+       +---> Routing Agent (agents/routing_agent.py)
+       +---> Prediction Agent (agents/prediction_agent.py)
+       +---> RAG Retrieval (rag/retriever.py -> FAISS)
+       +---> Response Agent (agents/response_agent.py)
+       |
+       v
+Combined JSON Analysis / AI Resolution
 ```
 
 ---
 
-## Step-by-Step Workflow
+## Getting Started
 
-### 1. User Sends Ticket
+### 1. Install Dependencies
 
-Example input:
-
-```text
-payment ssl issue
+```bash
+pip install -r requirements.txt
 ```
 
-This request is sent to `api/main.py` via the endpoint:
+### 2. Build the Vector Database (Run Once Initially)
 
-```http
-POST /analyze-ticket
+Before starting the backend, build the local FAISS index from the historical ticket documents in `data/tickets/`:
+
+```bash
+python vector_store/build_vector_store.py
 ```
 
-### 2. API Calls Master Agent
+This script:
+- Loads all `.txt` files from `data/tickets/`
+- Splits them into chunks (`chunk_size=500`, `chunk_overlap=50`)
+- Generates embeddings using `sentence-transformers/all-MiniLM-L6-v2`
+- Saves the vector index locally to `vector_store/faiss_index/`
 
-Inside `api/main.py`, the backend invokes:
+Re-run this command only if you add or modify ticket documents in `data/tickets/`.
 
-```python
-master_agent(ticket)
+### 3. Start the Backend Server
+
+Always start the FastAPI backend before using the frontend:
+
+```bash
+uvicorn api.main:app --reload
 ```
 
-### 3. Master Agent Orchestrates Everything
+The API server runs at `http://127.0.0.1:8000` by default.
 
-- **File:** `agents/master_agent.py`
-- **Role:** The main coordinator of the system that orchestrates all agents sequentially.
+### 4. Launch the Frontend
 
-### 4. Summarizer Agent
+Open `frontend/index.html` in your web browser to submit support tickets and view the multi-agent analysis.
 
-- **File:** `agents/summarizer_agent.py`
-- **Role:** Reads a long ticket and produces a concise summary.
+### Optional: Run via CLI
 
-Example:
+You can also run the master orchestrator directly in the terminal:
 
-```text
-"software update failing..." -> "Software installation issue"
+```bash
+python -m agents.master_agent
 ```
 
-### 5. Routing Agent
+---
 
-- **File:** `agents/routing_agent.py`
-- **Role:** Determines the appropriate department for the ticket.
+## API Reference
 
-Example:
+### `GET /`
 
-```text
-payment issue -> Security / Payment Team
-```
+Health check endpoint.
 
-### 6. Prediction Agent
-
-- **File:** `agents/prediction_agent.py`
-- **Role:** Estimates the resolution time for the ticket.
-
-Example:
-
-```text
-Estimated Resolution: 3 Hours
-```
-
-### 7. RAG Retrieval Agent
-
-- **Files:** `rag/retriever.py`, `rag/vector_store.py`, `rag/embeddings.py`
-- **Role:** Provides historical memory and context by:
-  1. Converting the incoming ticket into embeddings.
-  2. Searching the FAISS vector database.
-  3. Retrieving similar historical tickets.
-
-Example:
-
-```text
-payment ssl issue -> retrieves old payment SSL failure tickets
-```
-
-### 8. Response Agent
-
-- **File:** `agents/response_agent.py`
-- **Role:** Generates the final AI support response.
-
-Example:
-
-```text
-Verify SSL certificate and TLS configuration.
-```
-
-### 9. Final API Response
-
-All agent outputs are combined into a JSON payload:
+**Response:**
 
 ```json
 {
-  "summary": "...",
-  "department": "...",
-  "prediction": "...",
-  "similar_tickets": [...],
-  "ai_response": "..."
+  "message": "AI Support Backend Running"
 }
+```
+
+### `POST /analyze-ticket`
+
+Runs the multi-agent pipeline on a submitted support ticket.
+
+**Request Body:**
+
+```json
+{
+  "ticket": "payment ssl issue"
+}
+```
+
+**Response:**
+
+```json
+{
+  "summary": "payment ssl issue",
+  "department": "Security / Payment Team",
+  "estimated_resolution_time": "Estimated Resolution: 3 Hours",
+  "similar_tickets": [
+    "..."
+  ],
+  "ai_resolution": "..."
+}
+```
+
+**Example Request (`curl`):**
+
+```bash
+curl -X POST http://127.0.0.1:8000/analyze-ticket \
+  -H "Content-Type: application/json" \
+  -d '{"ticket": "payment ssl issue"}'
 ```
 
 ---
 
-## Vector Database
+## How the Agents Work
 
-- **Builder Script:** `vector_store/build_vector_store.py`
-- **Generated Index:** `vector_store/faiss_index/`
+| Agent | File | Responsibility |
+| :--- | :--- | :--- |
+| **Master Agent** | `agents/master_agent.py` | CLI orchestrator that runs all agents sequentially and prints the full analysis. |
+| **Summarizer Agent** | `agents/summarizer_agent.py` | Normalizes whitespace and extracts the first two sentences as a short ticket summary. |
+| **Routing Agent** | `agents/routing_agent.py` | Routes tickets by keywords to `Security / Payment Team`, `Networking Team`, `Installation Team`, `Cloud Sync Team`, or `General Support`. |
+| **Prediction Agent** | `agents/prediction_agent.py` | Estimates resolution time by priority (`critical`: 1 Hour, `high`: 3 Hours, `medium`: 1 Day, default: 2 Days). |
+| **RAG Retrieval Agent** | `agents/rag_agents.py` & `rag/retriever.py` | Queries the FAISS vector store (`k=2`) using `all-MiniLM-L6-v2` embeddings to find similar historical tickets. |
+| **Response Agent** | `agents/response_agent.py` | Generates recommended troubleshooting actions based on the ticket category and retrieved context. |
+| **Action Agent** | `agents/action_agent.py` | Extracts concrete remediation actions (e.g., cache clearing, disabling antivirus, TLS 1.3 upgrade) from ticket text. |
 
-This script loads all support tickets, converts them into vector embeddings, and persists them in a local FAISS index. You only need to run it once initially (or whenever the knowledge base changes).
+---
+
+## RAG Pipeline & Knowledge Base
+
+- **Embedding Model (`rag/embeddings.py`):** Loads `sentence-transformers/all-MiniLM-L6-v2` via `HuggingFaceEmbeddings`.
+- **Vector Store Loader (`rag/vector_store.py`):** Loads the persisted FAISS index from `vector_store/faiss_index/`.
+- **Retriever (`rag/retriever.py`):** Exposes `retrieve_similar_tickets(query, k=2)` for similarity search.
+- **Knowledge Base (`data/tickets/`):** Contains historical `.txt` support ticket records:
+  - `Account Synchronization Bug.txt`
+  - `Device Compatibility Error.txt`
+  - `Network Connectivity Issue.txt`
+  - `Payment Gateway Integration Failure.txt`
+  - `Software Installation Failure.txt`
+- **Tabular Dataset (`data/Historical_ticket_data.csv`):** Historical ticket dataset for reference and analysis.
 
 ---
 
 ## Project Structure
 
-### `agents/`
-
-Contains all AI agents.
-
-| File | Purpose |
-| :--- | :--- |
-| `master_agent.py` | Controls and orchestrates all agents |
-| `summarizer_agent.py` | Summarizes incoming tickets |
-| `routing_agent.py` | Routes tickets to the right department |
-| `prediction_agent.py` | Predicts estimated resolution time |
-| `response_agent.py` | Generates the final AI response |
-| `rag_agents.py` | Tests RAG retrieval |
-
-### `rag/`
-
-Contains the RAG pipeline.
-
-| File | Purpose |
-| :--- | :--- |
-| `embeddings.py` | Embedding model configuration |
-| `retriever.py` | Searches for similar historical tickets |
-| `vector_store.py` | Loads the FAISS database |
-
-### `vector_store/`
-
-Contains vector database creation logic.
-
-| File | Purpose |
-| :--- | :--- |
-| `build_vector_store.py` | Creates the FAISS vector database |
-
-### `data/tickets/`
-
-Contains historical support ticket documents used as the AI knowledge base.
-
-### `api/`
-
-Contains the FastAPI backend.
-
-| File | Purpose |
-| :--- | :--- |
-| `main.py` | FastAPI application and API endpoints |
-
-### `frontend/`
-
-Contains the web interface (`index.html`, `style.css`, `script.js`).
+```text
+Multi-Agent-AI-Customer-Support-Automation-System/
+├── agents/
+│   ├── __init__.py
+│   ├── action_agent.py
+│   ├── master_agent.py
+│   ├── prediction_agent.py
+│   ├── rag_agents.py
+│   ├── response_agent.py
+│   ├── routing_agent.py
+│   └── summarizer_agent.py
+├── api/
+│   └── main.py
+├── data/
+│   ├── Historical_ticket_data.csv
+│   └── tickets/
+│       ├── Account Synchronization Bug.txt
+│       ├── Device Compatibility Error.txt
+│       ├── Network Connectivity Issue.txt
+│       ├── Payment Gateway Integration Failure.txt
+│       └── Software Installation Failure.txt
+├── frontend/
+│   ├── index.html
+│   ├── script.js
+│   └── style.css
+├── rag/
+│   ├── __init__.py
+│   ├── embeddings.py
+│   ├── retriever.py
+│   └── vector_store.py
+├── vector_store/
+│   └── build_vector_store.py
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
