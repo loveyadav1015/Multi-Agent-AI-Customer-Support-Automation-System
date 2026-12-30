@@ -1,27 +1,41 @@
-//instructions for first time user 
-How to run - Always run backend first:
+# Multi-Agent AI Customer Support Automation System
+
+An automated customer support ticket-handling system powered by AI agents, semantic search, Retrieval-Augmented Generation (RAG), a FAISS vector database, and a FastAPI backend.
+
+---
+
+## Quick Start
+
+### 1. Build the Vector Database (Run Once Initially)
+
+Load all support tickets, convert them into embeddings, and store the vectors inside the FAISS index (`vector_store/faiss_index/`):
+
+```bash
+python vector_store/build_vector_store.py
+```
+
+### 2. Start the Backend Server
+
+Always run the backend first:
+
+```bash
 uvicorn api.main:app --reload
-then run your index file 
+```
 
-How Your Project Works 🚀
+### 3. Launch the Frontend
 
-Your project is:
+Open `frontend/index.html` in your browser to submit tickets and view the analysis.
 
-Multi-Agent AI Customer Support Automation System
+---
 
-It automates customer support ticket handling using:
+## Architecture & Full Project Flow
 
-AI agents
-semantic search
-RAG
-vector database
-FastAPI backend
-FULL PROJECT FLOW
+```text
 Customer Ticket
        ↓
-FastAPI Backend
+FastAPI Backend (api/main.py)
        ↓
-Master Agent
+Master Agent (agents/master_agent.py)
        ├── Summarizer Agent
        ├── Routing Agent
        ├── Prediction Agent
@@ -29,127 +43,102 @@ Master Agent
        └── Response Agent
                ↓
 Final AI Response
-STEP-BY-STEP WORKING
-1. User Sends Ticket
+```
 
-Example:
+---
 
+## Step-by-Step Workflow
+
+### 1. User Sends Ticket
+
+Example input:
+
+```text
 payment ssl issue
+```
 
-This goes into:
+This request is sent to `api/main.py` via the endpoint:
 
-api/main.py
-
-through API endpoint:
-
+```http
 POST /analyze-ticket
-2. API Calls Master Agent
+```
 
-Inside:
+### 2. API Calls Master Agent
 
-api/main.py
+Inside `api/main.py`, the backend invokes:
 
-your backend calls:
-
+```python
 master_agent(ticket)
-3. Master Agent Controls Everything
+```
 
-File:
+### 3. Master Agent Orchestrates Everything
 
-agents/master_agent.py
+- **File:** `agents/master_agent.py`
+- **Role:** The main coordinator of the system that orchestrates all agents sequentially.
 
-This is the MAIN BRAIN of your system.
+### 4. Summarizer Agent
 
-It orchestrates all agents one by one.
-
-4. Summarizer Agent
-
-File:
-
-agents/summarizer_agent.py
-
-Job:
-
-reads long ticket
-creates short summary
+- **File:** `agents/summarizer_agent.py`
+- **Role:** Reads a long ticket and produces a concise summary.
 
 Example:
 
-"software update failing..."
-↓
-"Software installation issue"
-5. Routing Agent
+```text
+"software update failing..." -> "Software installation issue"
+```
 
-File:
+### 5. Routing Agent
 
-agents/routing_agent.py
-
-Job:
-
-decides department
+- **File:** `agents/routing_agent.py`
+- **Role:** Determines the appropriate department for the ticket.
 
 Example:
 
-payment issue
-↓
-Security / Payment Team
-6. Prediction Agent
+```text
+payment issue -> Security / Payment Team
+```
 
-File:
+### 6. Prediction Agent
 
-agents/prediction_agent.py
-
-Job:
-
-estimates resolution time
+- **File:** `agents/prediction_agent.py`
+- **Role:** Estimates the resolution time for the ticket.
 
 Example:
 
+```text
 Estimated Resolution: 3 Hours
-7. RAG Retrieval Agent
+```
 
-Files:
+### 7. RAG Retrieval Agent
 
-rag/retriever.py
-rag/vector_store.py
-rag/embeddings.py
-
-This is the MOST IMPORTANT AI part.
-
-What It Does
-
-It:
-
-converts ticket into embeddings
-searches FAISS vector DB
-finds similar historical tickets
+- **Files:** `rag/retriever.py`, `rag/vector_store.py`, `rag/embeddings.py`
+- **Role:** Provides historical memory and context by:
+  1. Converting the incoming ticket into embeddings.
+  2. Searching the FAISS vector database.
+  3. Retrieving similar historical tickets.
 
 Example:
 
-payment ssl issue
-↓
-retrieves old payment SSL failure tickets
+```text
+payment ssl issue -> retrieves old payment SSL failure tickets
+```
 
-This gives your AI:
+### 8. Response Agent
 
-historical memory/context
-8. Response Agent
-
-File:
-
-agents/response_agent.py
-
-Job:
-
-generates final AI support response
+- **File:** `agents/response_agent.py`
+- **Role:** Generates the final AI support response.
 
 Example:
 
+```text
 Verify SSL certificate and TLS configuration.
-9. Final API Response
+```
 
-Everything gets combined into JSON:
+### 9. Final API Response
 
+All agent outputs are combined into a JSON payload:
+
+```json
 {
   "summary": "...",
   "department": "...",
@@ -157,68 +146,64 @@ Everything gets combined into JSON:
   "similar_tickets": [...],
   "ai_response": "..."
 }
-VECTOR DATABASE WORKING
+```
 
-This is another important part.
+---
 
-File:
-vector_store/build_vector_store.py
+## Vector Database
 
-This file:
+- **Builder Script:** `vector_store/build_vector_store.py`
+- **Generated Index:** `vector_store/faiss_index/`
 
-loads all support tickets
-converts them into embeddings
-stores vectors inside FAISS database
-IMPORTANT
+This script loads all support tickets, converts them into vector embeddings, and persists them in a local FAISS index. You only need to run it once initially (or whenever the knowledge base changes).
 
-You run this ONLY ONCE initially.
+---
 
-Command:
+## Project Structure
 
-python vector_store/build_vector_store.py
-
-This creates:
-
-vector_store/faiss_index/
-
-which stores your AI memory database.
-
-FILE EXPLANATION
-agents/
+### `agents/`
 
 Contains all AI agents.
 
-File	Purpose
-master_agent.py	Controls all agents
-summarizer_agent.py	Summarizes tickets
-routing_agent.py	Routes tickets
-prediction_agent.py	Predicts resolution time
-response_agent.py	Generates AI response
-rag_agents.py	Tests RAG retrieval
-rag/
+| File | Purpose |
+| :--- | :--- |
+| `master_agent.py` | Controls and orchestrates all agents |
+| `summarizer_agent.py` | Summarizes incoming tickets |
+| `routing_agent.py` | Routes tickets to the right department |
+| `prediction_agent.py` | Predicts estimated resolution time |
+| `response_agent.py` | Generates the final AI response |
+| `rag_agents.py` | Tests RAG retrieval |
 
-Contains RAG pipeline.
+### `rag/`
 
-File	Purpose
-embeddings.py	Embedding model
-retriever.py	Searches similar tickets
-vector_store.py	Loads FAISS DB
-vector_store/
+Contains the RAG pipeline.
 
-Contains vector database creation.
+| File | Purpose |
+| :--- | :--- |
+| `embeddings.py` | Embedding model configuration |
+| `retriever.py` | Searches for similar historical tickets |
+| `vector_store.py` | Loads the FAISS database |
 
-File	Purpose
-build_vector_store.py	Creates FAISS vector DB
-data/tickets/
+### `vector_store/`
 
-Contains historical support tickets.
+Contains vector database creation logic.
 
-These become:
+| File | Purpose |
+| :--- | :--- |
+| `build_vector_store.py` | Creates the FAISS vector database |
 
-AI knowledge base
-api/
+### `data/tickets/`
 
-Contains FastAPI backend.
+Contains historical support ticket documents used as the AI knowledge base.
 
-File	Purpose
-main.py	API server
+### `api/`
+
+Contains the FastAPI backend.
+
+| File | Purpose |
+| :--- | :--- |
+| `main.py` | FastAPI application and API endpoints |
+
+### `frontend/`
+
+Contains the web interface (`index.html`, `style.css`, `script.js`).
