@@ -1,60 +1,85 @@
+const API_BASE = window.API_BASE_URL || "";
+
+function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text ?? "";
+    return div.innerHTML;
+}
+
 async function analyzeTicket() {
+    const ticket = document.getElementById("ticket").value.trim();
+    const output = document.getElementById("output");
+    const btn = document.getElementById("analyzeBtn");
 
-    const ticket =
-        document.getElementById("ticket").value;
+    if (!ticket) {
+        output.innerHTML = `<div class="result"><p>Please enter a support ticket first.</p></div>`;
+        return;
+    }
 
-    const response = await fetch(
-        "http://127.0.0.1:8000/analyze-ticket",
-        {
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+    output.innerHTML = `<div class="result"><p>Running multi-agent pipeline...</p></div>`;
+
+    try {
+        const response = await fetch(`${API_BASE}/analyze-ticket`, {
             method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ticket })
+        });
 
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify({
-                ticket: ticket
-            })
+        if (!response.ok) {
+            throw new Error(`Server returned ${response.status}`);
         }
-    );
 
-    const data = await response.json();
+        const data = await response.json();
+        const tracesHtml = (data.traces || [])
+            .map(t => {
+                const mode = t.details && t.details.mode ? ` (${t.details.mode})` : "";
+                return `• ${escapeHtml(t.agent)}${escapeHtml(mode)}: ${escapeHtml(t.status)} in ${t.duration_ms} ms`;
+            })
+            .join("\n");
 
-    document.getElementById("output").innerHTML = `
+        const similarText = (data.similar_tickets || []).length
+            ? data.similar_tickets.join("\n\n------------------------\n\n")
+            : "No similar historical tickets found.";
 
-        <div class="result">
+        output.innerHTML = `
+            <div class="result">
+                <div class="section">
+                    <div class="title">Ticket Summary</div>
+                    <pre>${escapeHtml(data.summary)}</pre>
+                </div>
 
-            <div class="section">
-                <div class="title">Ticket Summary</div>
-                <pre>${data.summary}</pre>
+                <div class="section">
+                    <div class="title">Department Routing</div>
+                    <pre>${escapeHtml(data.department)} (Confidence: ${data.confidence ?? "N/A"})</pre>
+                </div>
+
+                <div class="section">
+                    <div class="title">Priority &amp; Estimated Resolution Time</div>
+                    <pre>Priority: ${escapeHtml((data.priority || "medium").toUpperCase())}\n${escapeHtml(data.estimated_resolution_time)}</pre>
+                </div>
+
+                <div class="section">
+                    <div class="title">AI Resolution</div>
+                    <pre>${escapeHtml(data.ai_resolution)}</pre>
+                </div>
+
+                <div class="section">
+                    <div class="title">Similar Historical Tickets (RAG)</div>
+                    <pre>${escapeHtml(similarText)}</pre>
+                </div>
+
+                <div class="section">
+                    <div class="title">Agent Execution Traces</div>
+                    <pre>${tracesHtml || "No traces recorded."}</pre>
+                </div>
             </div>
-
-            <div class="section">
-                <div class="title">Department Routing</div>
-                <pre>${data.department}</pre>
-            </div>
-
-            <div class="section">
-                <div class="title">Estimated Resolution Time</div>
-                <pre>${data.estimated_resolution_time}</pre>
-            </div>
-
-            <div class="section">
-                <div class="title">AI Resolution</div>
-                <pre>${data.ai_resolution}</pre>
-            </div>
-
-            <div class="section">
-                <div class="title">Similar Historical Tickets</div>
-
-                <pre>
-${data.similar_tickets.join(
-"\\n\\n------------------------\\n\\n"
-)}
-                </pre>
-
-            </div>
-
-        </div>
-    `;
+        `;
+    } catch (err) {
+        output.innerHTML = `<div class="result"><div class="title">Error</div><pre>${escapeHtml(err.message)}</pre></div>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Analyze Ticket";
+    }
 }
