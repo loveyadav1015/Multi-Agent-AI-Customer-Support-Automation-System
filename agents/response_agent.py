@@ -82,11 +82,11 @@ def generate_response_with_meta(ticket: str, retrieved_results: list) -> tuple[s
             )
 
         if retrieved_results:
-            base += f"\n\n[Grounded in {len(retrieved_results)} similar historical ticket(s) from the knowledge base.]"
+            base += f"\n\n[{len(retrieved_results)} similar historical ticket(s) were retrieved, though fallback advice was generated from ticket keywords.]"
 
         return base, {
             "mode": "fallback",
-            "grounded_in_rag": bool(retrieved_results),
+            "grounded_in_rag": False,
             "retrieved_count": len(retrieved_results),
         }
 

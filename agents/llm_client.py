@@ -27,7 +27,7 @@ def _get_client_and_model():
 
     if openai_key:
         model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-        return OpenAI(api_key=openai_key, timeout=20.0), model
+        return OpenAI(api_key=openai_key, timeout=20.0, max_retries=0), model
 
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     return (
@@ -35,6 +35,7 @@ def _get_client_and_model():
             api_key=gemini_key,
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             timeout=20.0,
+            max_retries=0,
         ),
         model,
     )

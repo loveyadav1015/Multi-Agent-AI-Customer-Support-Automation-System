@@ -76,7 +76,7 @@ def run_support_pipeline(ticket: str) -> dict[str, Any]:
         ai_response, resp_meta = generate_response_with_meta(ticket, retrieved_results)
         _record_trace(traces, "response_agent", "ok", t0, resp_meta)
     except Exception as exc:
-        ai_response = "Unable to generate automated resolution. Ticket has been escalated to support."
+        ai_response = "Unable to generate automated resolution. Please escalate this ticket to support manually."
         _record_trace(traces, "response_agent", "error", t0, {"error": str(exc)})
 
     return {

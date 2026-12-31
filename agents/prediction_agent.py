@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -32,7 +33,7 @@ def predict_resolution_from_ticket(ticket: str) -> tuple[str, str, dict]:
         }
     except LLMUnavailableError:
         lower = ticket.lower()
-        if any(w in lower for w in ("outage", "down", "payment", "security", "crash", "data loss")):
+        if any(w in lower for w in ("outage", "payment", "security", "crash", "data loss")) or re.search(r"\bdown\b", lower):
             priority = "critical"
         elif any(w in lower for w in ("fail", "error", "blocked", "unable", "urgent")):
             priority = "high"

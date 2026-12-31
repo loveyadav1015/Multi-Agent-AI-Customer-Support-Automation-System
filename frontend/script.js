@@ -11,8 +11,8 @@ async function analyzeTicket() {
     const output = document.getElementById("output");
     const btn = document.getElementById("analyzeBtn");
 
-    if (!ticket) {
-        output.innerHTML = `<div class="result"><p>Please enter a support ticket first.</p></div>`;
+    if (ticket.length < 3 || ticket.length > 5000) {
+        output.innerHTML = `<div class="result"><p>Please enter a support ticket between 3 and 5000 characters.</p></div>`;
         return;
     }
 
@@ -28,7 +28,16 @@ async function analyzeTicket() {
         });
 
         if (!response.ok) {
-            throw new Error(`Server returned ${response.status}`);
+            let errMsg = `Server returned ${response.status}`;
+            try {
+                const errData = await response.json();
+                if (errData.detail) {
+                    errMsg = typeof errData.detail === "string"
+                        ? errData.detail
+                        : JSON.stringify(errData.detail);
+                }
+            } catch (_) {}
+            throw new Error(errMsg);
         }
 
         const data = await response.json();
