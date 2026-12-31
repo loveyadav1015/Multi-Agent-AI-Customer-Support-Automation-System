@@ -1,22 +1,51 @@
-import random
+import re
+from typing import Literal
+from pydantic import BaseModel, Field
 
-def predict_resolution_time(priority):
+from agents.llm_client import LLMUnavailableError, call_structured_llm
 
-    if priority.lower() == "critical":
-        return "Estimated Resolution: 1 Hour"
-
-    elif priority.lower() == "high":
-        return "Estimated Resolution: 3 Hours"
-
-    elif priority.lower() == "medium":
-        return "Estimated Resolution: 1 Day"
-
-    else:
-        return "Estimated Resolution: 2 Days"
+PRIORITY_SLA = {
+    "critical": "Estimated Resolution: 1 Hour",
+    "high": "Estimated Resolution: 3 Hours",
+    "medium": "Estimated Resolution: 1 Day",
+    "low": "Estimated Resolution: 2 Days",
+}
 
 
-if __name__ == "__main__":
+class PredictionResult(BaseModel):
+    priority: Literal["critical", "high", "medium", "low"]
+    estimated_resolution_time: str = Field(description="Human-readable SLA estimate, e.g. 'Estimated Resolution: 3 Hours'")
+    reasoning: str = Field(description="Why this priority and SLA were assigned.")
 
-    priority = input("Enter priority:\n")
 
-    print(predict_resolution_time(priority))
+def predict_resolution_from_ticket(ticket: str) -> tuple[str, str, dict]:
+    """Dynamically infer ticket priority and SLA using LLM structured output with heuristic fallback."""
+    system_prompt = (
+        "You are an SLA & Incident Priority Prediction Agent. "
+        "Analyze the ticket urgency, business impact, and severity to assign priority "
+        "(critical, high, medium, low) and estimated resolution time."
+    )
+    try:
+        result = call_structured_llm(system_prompt, ticket, PredictionResult)
+        return result.priority, result.estimated_resolution_time, {
+            "mode": "llm",
+            "reasoning": result.reasoning,
+        }
+    except LLMUnavailableError:
+        lower = ticket.lower()
+        if any(w in lower for w in ("outage", "payment", "security", "crash", "data loss")) or re.search(r"\bdown\b", lower):
+            priority = "critical"
+        elif any(w in lower for w in ("fail", "error", "blocked", "unable", "urgent")):
+            priority = "high"
+        elif any(w in lower for w in ("slow", "intermittent", "sync")):
+            priority = "medium"
+        else:
+            priority = "low"
+        return priority, PRIORITY_SLA[priority], {
+            "mode": "fallback",
+            "reasoning": "Urgency keyword heuristic fallback",
+        }
+
+
+def predict_resolution_time(priority: str) -> str:
+    return PRIORITY_SLA.get(priority.lower(), "Estimated Resolution: 2 Days")

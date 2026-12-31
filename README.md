@@ -81,7 +81,7 @@ The API server runs at `http://127.0.0.1:8000` by default.
 
 ### 4. Launch the Frontend
 
-Open `frontend/index.html` in your web browser to submit support tickets and view the multi-agent analysis.
+Open `http://127.0.0.1:8000` in your web browser (served by the FastAPI backend) to submit support tickets and view the multi-agent analysis.
 
 ### Optional: Run via CLI
 

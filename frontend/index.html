@@ -1,37 +1,22 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-
-    <title>AI Support System</title>
-
-    <link rel="stylesheet" href="style.css">
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Agent AI Support System</title>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 
 <body>
-
     <div class="container">
-
         <h1>Multi-Agent AI Support System</h1>
-
-        <textarea
-            id="ticket"
-            placeholder="Enter customer support ticket..."
-        ></textarea>
-
-        <button onclick="analyzeTicket()">
-
-            Analyze Ticket
-
-        </button>
-
+        <textarea id="ticket" placeholder="Enter customer support ticket..."></textarea>
+        <button id="analyzeBtn" onclick="analyzeTicket()">Analyze Ticket</button>
         <div id="output"></div>
-
     </div>
 
-    <script src="script.js"></script>
-
+    <script src="/static/script.js"></script>
 </body>
 
 </html>

@@ -1,84 +1,53 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from agents.summarizer_agent import summarize_ticket
-from agents.routing_agent import route_ticket
-from agents.prediction_agent import predict_resolution_time
-from agents.response_agent import generate_response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-from rag.retriever import retrieve_similar_tickets
+from agents.master_agent import run_support_pipeline
 
-
-app = FastAPI()
+app = FastAPI(
+    title="Multi-Agent AI Customer Support Automation System",
+    version="2.0.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
-
     allow_origins=["*"],
-
     allow_credentials=True,
-
     allow_methods=["*"],
-
     allow_headers=["*"],
 )
 
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
 class TicketRequest(BaseModel):
-    ticket: str
+    ticket: str = Field(..., min_length=3, max_length=5000, description="Customer support ticket text")
 
 
-@app.get("/")
-def home():
-
-    return {
-        "message": "AI Support Backend Running"
-    }
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "Multi-Agent AI Support Backend"}
 
 
 @app.post("/analyze-ticket")
 def analyze_ticket(request: TicketRequest):
+    ticket = request.ticket.strip()
+    if not ticket:
+        raise HTTPException(status_code=400, detail="Ticket text cannot be empty.")
+    return run_support_pipeline(ticket)
 
-    ticket = request.ticket
 
-    # Summary
-    summary = summarize_ticket(ticket)
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
-    # Routing
-    department = route_ticket(ticket)
-
-    # Prediction
-    prediction = predict_resolution_time(
-        "high"
-    )
-
-    # RAG Retrieval
-    retrieved_results = retrieve_similar_tickets(
-        ticket
-    )
-
-    similar_tickets = []
-
-    for result in retrieved_results:
-
-        similar_tickets.append(
-            result.page_content[:400]
-        )
-
-    # AI Response
-    ai_response = generate_response(
-        ticket,
-        retrieved_results
-    )
-
-    return {
-
-        "summary": summary,
-
-        "department": department,
-
-        "estimated_resolution_time": prediction,
-
-        "similar_tickets": similar_tickets,
-
-        "ai_resolution": ai_response
-    }
+    @app.get("/")
+    def serve_frontend():
+        return FileResponse(str(FRONTEND_DIR / "index.html"))
+else:
+    @app.get("/")
+    def home():
+        return {"message": "AI Support Backend Running"}
